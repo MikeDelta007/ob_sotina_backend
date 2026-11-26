@@ -29,8 +29,9 @@ public class TicketCarburant {
 
     private String villeDepartId;
     private String villeDepartNom;
-    private String villeArriveeId;
-    private String villeArriveeNom;
+    // Itinéraire ordonné (une ou plusieurs villes) suivant le départ, toujours Dakar.
+    private java.util.List<String> villeArriveeIds;
+    private java.util.List<String> villeArriveeNoms;
 
     private int nombreTicketsDemande;
     // Renseigné uniquement par le Directeur, lors de sa validation

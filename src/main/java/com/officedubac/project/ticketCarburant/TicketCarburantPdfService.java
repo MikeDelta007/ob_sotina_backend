@@ -92,7 +92,7 @@ public class TicketCarburantPdfService {
             ligne(doc, "Division ou Service", ticket.getDivisionLibelle(), fBold11, fNorm11);
             ligne(doc, "Motif du déplacement", ticket.getMotifLibelle(), fBold11, fNorm11);
             ligne(doc, "Date", ticket.getDate() != null ? ticket.getDate().format(DATE_COURTE) : "—", fBold11, fNorm11);
-            ligne(doc, "Trajet", ticket.getVilleDepartNom() + " — " + ticket.getVilleArriveeNom(), fBold11, fNorm11);
+            ligne(doc, "Trajet", ticket.getVilleDepartNom() + " — " + String.join(" — ", ticket.getVilleArriveeNoms()), fBold11, fNorm11);
             ligne(doc, "Nombre de tickets demandé", String.valueOf(ticket.getNombreTicketsDemande()), fBold11, fNorm11);
             ligne(doc, "Nombre de tickets accordé par la Direction",
                     ticket.getNombreTicketsAccorde() != null ? String.valueOf(ticket.getNombreTicketsAccorde()) : "—",

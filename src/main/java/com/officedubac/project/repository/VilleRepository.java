@@ -10,4 +10,5 @@ import org.springframework.stereotype.Repository;
 public interface VilleRepository extends MongoRepository<Ville, String>
 {
     Ville findByName(String vil);
+    Ville findByNameIgnoreCase(String vil);
 }

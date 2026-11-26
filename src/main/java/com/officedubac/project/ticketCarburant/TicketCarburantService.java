@@ -35,13 +35,23 @@ public class TicketCarburantService {
     // CRÉATION
     // ═══════════════════════════════════════════════════════════════
     public TicketCarburant creer(TicketCarburantRequest req) {
-        if (req.getVilleDepartId().equals(req.getVilleArriveeId()))
-            throw new RuntimeException("La ville de départ et la ville d'arrivée doivent être différentes");
+        Ville depart = villeRepository.findByNameIgnoreCase("Dakar");
+        if (depart == null)
+            throw new RuntimeException("Ville 'Dakar' introuvable en base — contactez l'administrateur");
 
-        Ville depart = villeRepository.findById(req.getVilleDepartId())
-                .orElseThrow(() -> new RuntimeException("Ville de départ introuvable"));
-        Ville arrivee = villeRepository.findById(req.getVilleArriveeId())
-                .orElseThrow(() -> new RuntimeException("Ville d'arrivée introuvable"));
+        List<String> villeArriveeIds = new java.util.ArrayList<>();
+        List<String> villeArriveeNoms = new java.util.ArrayList<>();
+        for (String villeId : req.getVilleArriveeIds()) {
+            Ville ville = villeRepository.findById(villeId)
+                    .orElseThrow(() -> new RuntimeException("Ville d'arrivée introuvable"));
+            if (ville.getId().equals(depart.getId()))
+                throw new RuntimeException("L'itinéraire ne peut pas inclure Dakar, déjà le point de départ");
+            if (villeArriveeIds.contains(ville.getId()))
+                throw new RuntimeException("La ville '" + ville.getName() + "' ne peut figurer qu'une seule fois dans l'itinéraire");
+            villeArriveeIds.add(ville.getId());
+            villeArriveeNoms.add(ville.getName());
+        }
+
         MotifCarburant motif = motifRepository.findById(req.getMotifId())
                 .orElseThrow(() -> new RuntimeException("Motif introuvable"));
 
@@ -57,8 +67,8 @@ public class TicketCarburantService {
                 .date(req.getDate())
                 .villeDepartId(depart.getId())
                 .villeDepartNom(depart.getName())
-                .villeArriveeId(arrivee.getId())
-                .villeArriveeNom(arrivee.getName())
+                .villeArriveeIds(villeArriveeIds)
+                .villeArriveeNoms(villeArriveeNoms)
                 .nombreTicketsDemande(req.getNombreTicketsDemande())
                 .statut(TicketCarburant.Statut.EN_ATTENTE)
                 .creePar(createur.getLogin())
