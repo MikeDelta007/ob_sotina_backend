@@ -9,4 +9,7 @@ public interface TicketRestaurantRepository extends MongoRepository<TicketRestau
     List<TicketRestaurant> findByStatutOrderByDateCreationDesc(TicketRestaurant.Statut statut);
     List<TicketRestaurant> findAllByOrderByDateCreationDesc();
     List<TicketRestaurant> findByStatutNot(TicketRestaurant.Statut statut);
+    // Tickets validés pas encore rattachés à une expression de besoin — l'arriéré à regrouper
+    // mensuellement (cf. TicketRestaurantService.regrouperMoisEcoules()).
+    List<TicketRestaurant> findByStatutAndExpressionBesoinIdIsNull(TicketRestaurant.Statut statut);
 }

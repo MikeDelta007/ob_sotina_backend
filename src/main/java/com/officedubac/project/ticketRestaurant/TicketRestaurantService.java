@@ -7,6 +7,7 @@ import com.officedubac.project.personnel.Personnel;
 import com.officedubac.project.personnel.PersonnelRepository;
 import com.officedubac.project.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -16,7 +17,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TicketRestaurantService {
@@ -116,31 +120,76 @@ public class TicketRestaurantService {
         ticket.setDateValidationDirecteur(LocalDateTime.now());
         ticket.setStatut(TicketRestaurant.Statut.VALIDEE);
 
-        // Fait l'objet d'un décaissement : crée l'expression de besoin correspondante, déjà
-        // validée (la validation du Directeur ici en tient lieu), prête pour le traitement
-        // comptable puis le mandatement/décaissement — comme n'importe quelle autre dépense.
+        // Ne fait plus l'objet d'un décaissement individuel ici : les tickets validés
+        // s'accumulent sans expressionBesoinId jusqu'au regroupement mensuel automatique
+        // (cf. regrouperMoisEcoules()), qui produit une seule expression de besoin par mois
+        // plutôt qu'une par journée.
+        return ticketRepo.save(ticket);
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // REGROUPEMENT MENSUEL (job planifié, cf. TicketRestaurantMoisScheduler)
+    // ═══════════════════════════════════════════════════════════════
+    // Regroupe, pour chaque mois déjà terminé, tous les tickets validés pas encore rattachés à
+    // une expression de besoin en une seule EB (donc un seul décaissement) — jamais le mois en
+    // cours, pas encore terminé. Un ticket validé en retard (après le passage du job pour son
+    // mois) est repris automatiquement au prochain passage, puisqu'il reste sans
+    // expressionBesoinId tant qu'il n'a pas été inclus dans un regroupement.
+    public void regrouperMoisEcoules() {
+        List<TicketRestaurant> enAttenteDeRegroupement = ticketRepo.findByStatutAndExpressionBesoinIdIsNull(TicketRestaurant.Statut.VALIDEE);
+        if (enAttenteDeRegroupement.isEmpty()) return;
+
+        java.time.YearMonth moisCourant = java.time.YearMonth.now();
+        Map<java.time.YearMonth, List<TicketRestaurant>> parMois = enAttenteDeRegroupement.stream()
+                .filter(t -> t.getDateDebut() != null)
+                .filter(t -> java.time.YearMonth.from(t.getDateDebut()).isBefore(moisCourant))
+                .collect(Collectors.groupingBy(t -> java.time.YearMonth.from(t.getDateDebut())));
+
+        for (Map.Entry<java.time.YearMonth, List<TicketRestaurant>> entry : parMois.entrySet()) {
+            regrouperUnMois(entry.getKey(), entry.getValue());
+        }
+    }
+
+    private static final java.time.format.DateTimeFormatter FORMAT_MOIS_ANNEE =
+            java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.FRENCH);
+
+    private void regrouperUnMois(java.time.YearMonth mois, List<TicketRestaurant> tickets) {
+        BigDecimal montantTotal = tickets.stream()
+                .map(TicketRestaurant::getMontantTotal)
+                .filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        int quantiteTotale = tickets.stream()
+                .mapToInt(t -> t.getNombreJours() * (t.getAgentIds() != null ? t.getAgentIds().size() : 0))
+                .sum();
+
         ExpressionBesoin eb = ExpressionBesoin.builder()
                 .motifId(motifTicketRestaurant().getId())
                 .motifLibelle("Ticket restaurant")
-                .montantInitial(ticket.getMontantTotal())
+                .montantInitial(montantTotal)
                 .prixUnitaire(TicketRestaurant.montantParJour())
-                .quantite(ticket.getNombreJours() * (ticket.getAgentIds() != null ? ticket.getAgentIds().size() : 0))
+                .quantite(quantiteTotale)
                 .requiertSatisfaction(false)
                 .aFacturePreformat(false)
                 .statut(ExpressionBesoin.Statut.VALIDEE)
-                .beneficiaireNom("Tickets restaurant — " + (ticket.getAgentNoms() != null ? ticket.getAgentNoms().size() : 0) + " agent(s)")
+                .beneficiaireNom("Tickets restaurant — " + mois.format(FORMAT_MOIS_ANNEE) + " — "
+                        + tickets.size() + " ticket(s)")
                 .beneficiaireMoiMeme(false)
                 .validationDirecteur(true)
-                .validateurDirecteur(directeur.getLogin())
-                .validateurDirecteurNom(nomComplet(directeur))
+                .validateurDirecteur("SYSTEM")
+                .validateurDirecteurNom("Regroupement automatique")
                 .dateValidationDirecteur(LocalDateTime.now())
-                .creePar(ticket.getCreePar())
-                .creeParNom(ticket.getCreeParNom())
+                .creePar("SYSTEM")
+                .creeParNom("Regroupement automatique")
                 .build();
         eb = expressionBesoinRepo.save(eb);
-        ticket.setExpressionBesoinId(eb.getId());
 
-        return ticketRepo.save(ticket);
+        for (TicketRestaurant ticket : tickets) {
+            ticket.setExpressionBesoinId(eb.getId());
+        }
+        ticketRepo.saveAll(tickets);
+
+        log.info("📦 Tickets restaurant regroupés pour {} : {} ticket(s), montant total {} FCFA (EB {})",
+                mois.format(FORMAT_MOIS_ANNEE), tickets.size(), montantTotal, eb.getId());
     }
 
     public TicketRestaurant rejeter(String id, String motif) {
