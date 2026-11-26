@@ -233,7 +233,10 @@ public class DemandeAbsenceService {
     // Le rôle (CSA/Directeur/...) est un attribut du compte, pas de la fiche Personnel — un
     // bénéficiaire sans compte n'a donc jamais de rôle et suit toujours le circuit standard.
     private StatutAbsence statutDepart(Personnel demandeur) {
-        Optional<User> compte = userRepository.findByPersonnelId(demandeur.getId());
+        // demandeur.getId() peut être null quand le compte n'est pas lié à une fiche Personnel
+        // réelle (repli sur la copie embarquée User.personnel, cf. monPersonnel()) — interroger
+        // avec null ferait planter la requête dès que plus d'un compte n'a pas de personnelId.
+        Optional<User> compte = demandeur.getId() != null ? userRepository.findByPersonnelId(demandeur.getId()) : Optional.empty();
         // Seuls CSA/Directeur démarrent directement au CSA. Un agent ADMIN (ex. service
         // informatique) suit son chef de division comme tout autre agent — s'il n'a pas de chef,
         // le contrôle ci-dessous l'envoie de toute façon au CSA.
