@@ -1268,63 +1268,6 @@ public class CandidatService
         return candidatRepository.findByDosNumberAndSessionAndEtablissement_Id(dosNumber, session, etablissementId);
     }
 
-    public List<EtablissementSummaryReception> summarize(Long session)
-    {
-        List<Candidat> candidats = candidatRepository.findBySession(session);
-
-        Map<Etablissement, EtablissementSummaryReception> map = new HashMap<>();
-
-        for (Candidat cdt : candidats) {
-            Etablissement etabName = (cdt.getEtablissement() != null) ? cdt.getEtablissement() : null;
-            map.putIfAbsent(etabName, new EtablissementSummaryReception());
-            EtablissementSummaryReception summary = map.get(etabName);
-            summary.setEtablissement(etabName);
-
-            if (cdt.getDecision() == 1)
-            {
-                summary.setDecision1(summary.getDecision1() + 1);
-            }
-            else
-                if (cdt.getDecision() == 2)
-                {
-                summary.setDecision2(summary.getDecision2() + 1);
-                }
-                else
-                {
-                    summary.setDecision0(summary.getDecision0() + 1);
-                }
-
-            if (cdt.getOperator() != null) {
-                summary.getOperators().add(cdt.getOperator());
-            }
-        }
-        return new ArrayList<>(map.values());
-    }
-
-    public EtablissementSummaryReception_ summarize_(Long session)
-    {
-        List<Candidat> candidats = candidatRepository.findBySession(session);
-
-        EtablissementSummaryReception_ ok = new EtablissementSummaryReception_();
-
-        for (Candidat cdt : candidats) {
-
-            if (cdt.getDecision() == 1)
-            {
-                ok.setDecision1(ok.getDecision1() + 1);
-            }
-            if (cdt.getDecision() == 2)
-            {
-                ok.setDecision2(ok.getDecision2() + 1);
-            }
-            if (cdt.getDecision() == 0)
-            {
-                ok.setDecision0(ok.getDecision0() + 1);
-            }
-        }
-        return ok;
-    }
-
 
 
 

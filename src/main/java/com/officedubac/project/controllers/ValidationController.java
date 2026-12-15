@@ -137,14 +137,4 @@ public class ValidationController
     ) {
         return statsService.countDailyByOperator(start, end, session);
     }
-
-    @GetMapping("/operations-reception/{session}")
-    public List<EtablissementSummaryReception> getSummarizeOperations(@PathVariable("session") Long session) {
-        return candidatService.summarize(session);
-    }
-
-    @GetMapping("/all-operations-reception/{session}")
-    public EtablissementSummaryReception_ getSummarizeOperations_(@PathVariable("session") Long session) {
-        return candidatService.summarize_(session);
-    }
 }
